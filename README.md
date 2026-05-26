@@ -468,87 +468,87 @@ All routes are under `/api/v1/`. Full documentation available at `/docs` (Swagge
 ## 9. Development Setup
 
 ### Prerequisites
-- Python 3.11+
-- Docker + Docker Compose
-- Make (optional)
+- [Docker Desktop](https://www.docker.com/products/docker-desktop/) (includes Docker Compose v2)
+- Make (optional but recommended — ships with macOS/Linux; Windows: `winget install GnuWin32.Make`)
 
-### Quick Start
+### Docker Quickstart — one command
 
 ```bash
 # 1. Clone and enter
 git clone https://github.com/shashankbindal/QuizerAi_backend.git
 cd QuizerAi_backend
 
-# 2. Copy environment file
+# 2. Create your local env file
 cp .env.example .env
-# Edit .env with your DB password, Redis URL, OpenAI key, etc.
+# Open .env and set DB_PASSWORD and SECRET_KEY at minimum.
+# Everything else can stay as the defaults for local dev.
 
-# 3. Start all services (MySQL, Redis, Celery worker)
-docker-compose up -d db redis celery_worker
+# 3. Start the full stack  ← the only command you need
+make dev
+```
 
-# 4. Install dependencies
+`make dev` runs `docker-compose up --build`, which starts four services:
+
+| Service | Image | Port | Notes |
+|---|---|---|---|
+| `db` | postgres:16-alpine | 5432 | Named volume `postgres_data`, healthcheck on `pg_isready` |
+| `redis` | redis:7-alpine | 6379 | Healthcheck on `redis-cli ping` |
+| `api` | Built from `Dockerfile` | 8000 | Hot-reload on source changes, waits for `db` + `redis` healthy |
+| `celery_worker` | Same image | — | 2 concurrent workers, connects to Redis broker |
+
+Once running:
+- API: http://localhost:8000
+- Swagger UI: http://localhost:8000/docs
+- Default admin: `quizerai2707@gmail.com` / `quizerai12` (seeded automatically)
+
+### Make targets
+
+```bash
+make dev          # Build images and start all services (hot-reload on)
+make down         # Stop all services (keeps the postgres volume)
+make down-v       # Stop services and wipe the postgres volume
+make logs         # Tail API logs
+make logs-worker  # Tail Celery worker logs
+make shell        # bash shell inside the API container
+make migrate      # Run alembic upgrade head inside the container
+make seed         # Re-seed the default global admin account
+```
+
+### Local dev without Docker (alternative)
+
+```bash
+# Requires Python 3.11+, a running PostgreSQL 16, and Redis 7 locally.
 python -m venv venv
-source venv/bin/activate   # Windows: venv\Scripts\activate
+source venv/bin/activate     # Windows: venv\Scripts\activate
 pip install -r requirements.txt
-
-# 5. Run migrations
+cp .env.example .env         # edit DB_HOST=localhost, REDIS_URL=redis://localhost:6379/0
 alembic upgrade head
-
-# 6. Seed Global Admin
-python scripts/seed_superadmin.py
-
-# 7. Start API
 uvicorn app.main:app --reload
-
-# API running at: http://localhost:8000
-# Swagger UI:     http://localhost:8000/docs
 ```
 
 ### Running Tests
 
 ```bash
-# All tests
-pytest
-
-# With coverage
-pytest --cov=app --cov-report=html
-
-# Specific test file
-pytest tests/test_auth.py -v
+pytest                                  # all tests
+pytest --cov=app --cov-report=html      # with coverage report
+pytest tests/test_auth.py -v            # single file
 ```
 
-### Environment Variables
+### Required environment variables
 
-```env
-# Database
-DATABASE_URL=mysql+aiomysql://root:password@localhost/quizerai
+See [`.env.example`](./.env.example) for every variable with inline documentation.
 
-# Redis
-REDIS_URL=redis://localhost:6379/0
-
-# JWT (generate with: openssl genrsa -out private.pem 2048)
-JWT_PRIVATE_KEY="-----BEGIN RSA PRIVATE KEY-----\n..."
-JWT_PUBLIC_KEY="-----BEGIN PUBLIC KEY-----\n..."
-
-# AWS
-AWS_ACCESS_KEY_ID=...
-AWS_SECRET_ACCESS_KEY=...
-AWS_S3_BUCKET=quizerai-uploads
-AWS_REGION=ap-south-1
-
-# AI
-OPENAI_API_KEY=sk-...
-ANTHROPIC_API_KEY=sk-ant-...
-PINECONE_API_KEY=...
-PINECONE_ENVIRONMENT=gcp-starter
-
-# Email
-EMAIL_PROVIDER=sendgrid  # or ses
-SENDGRID_API_KEY=SG....
-
-# Firebase (for push notifications)
-FIREBASE_SERVICE_ACCOUNT={"type": "service_account", ...}
-```
+| Variable | Required | Description |
+|---|---|---|
+| `DB_PASSWORD` | Yes | PostgreSQL password |
+| `SECRET_KEY` | Yes | HS256 JWT signing key — generate with `python -c "import secrets; print(secrets.token_hex(32))"` |
+| `REDIS_URL` | Yes | Redis connection string (auto-set to `redis://redis:6379/0` in Docker) |
+| `OPENAI_API_KEY` | Optional | Needed for AI quiz generation and maths tutor |
+| `ANTHROPIC_API_KEY` | Optional | Needed for explanation tutor and assignment evaluation |
+| `PINECONE_API_KEY` | Optional | Needed for RAG / PYQ corpus search |
+| `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` | Optional | Needed for file uploads and OCR |
+| `SENDGRID_API_KEY` | Optional | Needed for password reset emails |
+| `FIREBASE_SERVICE_ACCOUNT` | Optional | Needed for FCM push notifications |
 
 ---
 
