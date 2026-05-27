@@ -12,6 +12,7 @@ from email.mime.text import MIMEText
 from typing import List, Union
 
 from app.core.config import settings
+from app.core.metrics import EMAILS_SENT
 
 logger = logging.getLogger(__name__)
 
@@ -107,9 +108,11 @@ def send_email_smtp(
                 msg.as_string(),
             )
         logger.info("[EMAIL:SMTP] Sent '%s' to %s", subject, to_addresses)
+        EMAILS_SENT.labels(provider="smtp", status="success").inc()
         return True
     except Exception as exc:
         logger.error("[EMAIL:SMTP] Error sending to %s: %s", to_addresses, exc)
+        EMAILS_SENT.labels(provider="smtp", status="failure").inc()
         return False
 
 
@@ -141,9 +144,11 @@ def send_email_ses(
                 msg.as_string(),
             )
         logger.info("[EMAIL:SES] Sent '%s' to %s", subject, to_addresses)
+        EMAILS_SENT.labels(provider="ses", status="success").inc()
         return True
     except Exception as exc:
         logger.error("[EMAIL:SES] Error sending to %s: %s", to_addresses, exc)
+        EMAILS_SENT.labels(provider="ses", status="failure").inc()
         return False
 
 

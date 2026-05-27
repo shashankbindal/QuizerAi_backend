@@ -72,6 +72,7 @@ class Settings(BaseSettings):
 
     class Config:
         env_file = ".env"
+        extra   = "ignore"   # silently drop env vars not declared as fields
 
 
 settings = Settings()
