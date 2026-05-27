@@ -1,5 +1,6 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from prometheus_fastapi_instrumentator import Instrumentator
 
 from app.core.config import settings
 from app.core.exceptions import register_exception_handlers
@@ -31,6 +32,7 @@ from app.api.routes import quiz as quiz_router
 from app.api.routes import assignment as assignment_router
 from app.api.routes.ai import ai as ai_router
 from app.api.routes import notifications as notifications_router
+from app.api.routes import health as health_router
 
 configure_logging(debug=settings.DEBUG)
 Base.metadata.create_all(bind=engine)
@@ -72,6 +74,18 @@ app.add_middleware(RequestIDMiddleware)
 
 register_exception_handlers(app)
 
+# ── Prometheus instrumentation ────────────────────────────────────────────────
+# Exposes GET /metrics in Prometheus text format.
+# Auto-instruments every route with http_requests_total and
+# http_request_duration_seconds histograms.
+Instrumentator(
+    should_group_status_codes=False,
+    should_ignore_untemplated=True,
+    excluded_handlers=["/metrics", "/health"],
+).instrument(app).expose(app, endpoint="/metrics", include_in_schema=False)
+
+# ── Routers ───────────────────────────────────────────────────────────────────
+app.include_router(health_router.router,        prefix="/health",               tags=["Health"])
 app.include_router(auth_router.router,          prefix="/api/v1/auth",          tags=["Auth"])
 app.include_router(admin_router.router,         prefix="/api/v1/admin",         tags=["Admin"])
 app.include_router(school_router.router,        prefix="/api/v1/school",        tags=["School"])
@@ -84,5 +98,5 @@ app.include_router(notifications_router.router, prefix="/api/v1/notifications", 
 
 
 @app.get("/", tags=["Health"])
-def health_check():
+def root():
     return {"status": "ok", "app": settings.APP_NAME, "version": settings.APP_VERSION}

@@ -32,6 +32,7 @@ def _init_firebase() -> bool:
         return True
 
     from app.core.config import settings
+from app.core.metrics import PUSH_SENT
 
     try:
         import firebase_admin
@@ -101,9 +102,11 @@ class FCMService:
             )
             response = messaging.send(msg)
             logger.info("[FCM] Sent to %s… — message_id: %s", device_token[:20], response)
+            PUSH_SENT.labels(status="success").inc()
             return True
         except Exception as exc:
             logger.error("[FCM] Send error (token=%s…): %s", device_token[:20], exc)
+            PUSH_SENT.labels(status="failure").inc()
             return False
 
     @staticmethod

@@ -26,6 +26,7 @@ from fastapi import WebSocket
 from sqlalchemy.orm import Session
 
 from app.cache.keys import CacheKey
+from app.core.metrics import BROADCASTS_TOTAL, NOTIFICATIONS_CREATED, WS_CONNECTIONS
 from app.models.notification import (
     BroadcastAudience,
     BroadcastChannel,
@@ -57,6 +58,7 @@ class ConnectionManager:
         await ws.accept()
         key = self._key(user_type, user_id)
         self._connections.setdefault(key, set()).add(ws)
+        WS_CONNECTIONS.labels(user_type=user_type).inc()
         logger.debug("[WS] Connected  %s (total=%d)", key, len(self._connections.get(key, [])))
 
     def disconnect(self, ws: WebSocket, user_type: str, user_id: int) -> None:
@@ -64,6 +66,7 @@ class ConnectionManager:
         self._connections.get(key, set()).discard(ws)
         if not self._connections.get(key):
             self._connections.pop(key, None)
+        WS_CONNECTIONS.labels(user_type=user_type).dec()
         logger.debug("[WS] Disconnected %s", key)
 
     async def send_personal(self, payload: dict, user_type: str, user_id: int) -> None:
@@ -181,6 +184,12 @@ class NotificationService:
         db.add(notif)
         db.commit()
         db.refresh(notif)
+
+        # Metrics
+        NOTIFICATIONS_CREATED.labels(
+            notification_type=notification_type.value,
+            priority=priority.value,
+        ).inc()
 
         # Invalidate cached unread count
         await NotificationService._invalidate_unread_cache(user_type, user_id)
@@ -360,6 +369,8 @@ class NotificationService:
         db.add(broadcast)
         db.commit()
         db.refresh(broadcast)
+
+        BROADCASTS_TOTAL.labels(audience=audience.value, channel=channel.value).inc()
 
         if not scheduled_at:
             try:
