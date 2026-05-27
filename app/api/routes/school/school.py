@@ -1,6 +1,6 @@
 from typing import List, Optional
 
-from fastapi import APIRouter, Depends, File, Query, UploadFile
+from fastapi import APIRouter, BackgroundTasks, Depends, File, Query, UploadFile
 from fastapi.responses import Response
 from sqlalchemy.orm import Session
 
@@ -16,6 +16,36 @@ from app.schemas.institution import (
 from app.services.school.school_service import SchoolService
 
 router = APIRouter()
+
+
+# ── Notification background helpers ───────────────────────────────────────────
+
+async def _bg_notify_registration(institution_id: int, institution_name: str) -> None:
+    """Run as a FastAPI background task after school registration."""
+    from app.database.session import SessionLocal
+    from app.services.notification.notification_service import NotificationService
+    db = SessionLocal()
+    try:
+        await NotificationService.notify_new_school_registration(
+            db, institution_id, institution_name
+        )
+    finally:
+        db.close()
+
+
+async def _bg_notify_status_change(
+    institution_id: int, institution_name: str, new_status: str
+) -> None:
+    """Run as a FastAPI background task after a status transition."""
+    from app.database.session import SessionLocal
+    from app.services.notification.notification_service import NotificationService
+    db = SessionLocal()
+    try:
+        await NotificationService.notify_school_status_change(
+            db, institution_id, institution_name, new_status
+        )
+    finally:
+        db.close()
 
 
 # ── Stats (static path — MUST be above /{inst_id}) ────────────────────────────
@@ -59,13 +89,18 @@ def list_institutions(
 
 # ── Create single (JSON form) ─────────────────────────────────────────────────
 @router.post("/", response_model=InstitutionResponse, status_code=201)
-def create_institution(
-    payload: InstitutionCreate,
-    db:      Session = Depends(get_db),
-    _:       dict    = Depends(require_global_admin),
+async def create_institution(
+    payload:          InstitutionCreate,
+    background_tasks: BackgroundTasks,
+    db:               Session = Depends(get_db),
+    _:                dict    = Depends(require_global_admin),
 ):
     """Register a new institution via the multi-section form."""
-    return SchoolService.create(db, payload)
+    institution = SchoolService.create(db, payload)
+    background_tasks.add_task(
+        _bg_notify_registration, institution.id, institution.name
+    )
+    return institution
 
 
 # ── Bulk Excel upload ─────────────────────────────────────────────────────────
@@ -116,33 +151,48 @@ def delete_institution(
 
 # ── Approve ───────────────────────────────────────────────────────────────────
 @router.post("/{inst_id}/approve", response_model=InstitutionResponse)
-def approve_institution(
-    inst_id: int,
-    db:      Session = Depends(get_db),
-    _:       dict    = Depends(require_global_admin),
+async def approve_institution(
+    inst_id:          int,
+    background_tasks: BackgroundTasks,
+    db:               Session = Depends(get_db),
+    _:                dict    = Depends(require_global_admin),
 ):
     """Move institution to APPROVED status and set is_active=True."""
-    return SchoolService.approve(db, inst_id)
+    institution = SchoolService.approve(db, inst_id)
+    background_tasks.add_task(
+        _bg_notify_status_change, institution.id, institution.name, "approved"
+    )
+    return institution
 
 
 # ── Reject ────────────────────────────────────────────────────────────────────
 @router.post("/{inst_id}/reject", response_model=InstitutionResponse)
-def reject_institution(
-    inst_id: int,
-    payload: StatusUpdate = StatusUpdate(),
-    db:      Session      = Depends(get_db),
-    _:       dict         = Depends(require_global_admin),
+async def reject_institution(
+    inst_id:          int,
+    background_tasks: BackgroundTasks,
+    payload:          StatusUpdate = StatusUpdate(),
+    db:               Session      = Depends(get_db),
+    _:                dict         = Depends(require_global_admin),
 ):
     """Move institution to REJECTED status. Optionally supply a reason."""
-    return SchoolService.reject(db, inst_id, reason=payload.reason)
+    institution = SchoolService.reject(db, inst_id, reason=payload.reason)
+    background_tasks.add_task(
+        _bg_notify_status_change, institution.id, institution.name, "rejected"
+    )
+    return institution
 
 
 # ── Suspend ───────────────────────────────────────────────────────────────────
 @router.post("/{inst_id}/suspend", response_model=InstitutionResponse)
-def suspend_institution(
-    inst_id: int,
-    db:      Session = Depends(get_db),
-    _:       dict    = Depends(require_global_admin),
+async def suspend_institution(
+    inst_id:          int,
+    background_tasks: BackgroundTasks,
+    db:               Session = Depends(get_db),
+    _:                dict    = Depends(require_global_admin),
 ):
     """Move institution to SUSPENDED status and set is_active=False."""
-    return SchoolService.suspend(db, inst_id)
+    institution = SchoolService.suspend(db, inst_id)
+    background_tasks.add_task(
+        _bg_notify_status_change, institution.id, institution.name, "suspended"
+    )
+    return institution
