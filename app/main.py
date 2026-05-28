@@ -25,6 +25,8 @@ from app.models.users import GlobalAdmin
 # Routes
 from app.api.routes import auth as auth_router
 from app.api.routes.admin import admins as admin_router
+from app.api.routes.admin import institutions as admin_institutions_router
+from app.api.routes.institutions import institutions as public_institutions_router
 from app.api.routes.school import school as school_router
 from app.api.routes.teacher import teacher as teacher_router
 from app.api.routes.student import student as student_router
@@ -85,10 +87,12 @@ Instrumentator(
 ).instrument(app).expose(app, endpoint="/metrics", include_in_schema=False)
 
 # ── Routers ───────────────────────────────────────────────────────────────────
-app.include_router(health_router.router,        prefix="/health",               tags=["Health"])
-app.include_router(auth_router.router,          prefix="/api/v1/auth",          tags=["Auth"])
-app.include_router(admin_router.router,         prefix="/api/v1/admin",         tags=["Admin"])
-app.include_router(school_router.router,        prefix="/api/v1/school",        tags=["School"])
+app.include_router(health_router.router,                   prefix="/health",                          tags=["Health"])
+app.include_router(auth_router.router,                     prefix="/api/v1/auth",                     tags=["Auth"])
+app.include_router(admin_router.router,                    prefix="/api/v1/admin",                    tags=["Admin"])
+app.include_router(admin_institutions_router.router,       prefix="/api/v1/admin/institutions",       tags=["Admin — Institutions"])
+app.include_router(public_institutions_router.router,      prefix="/api/v1/institutions",             tags=["Institutions"])
+app.include_router(school_router.router,                   prefix="/api/v1/school",                   tags=["School"])
 app.include_router(teacher_router.router,       prefix="/api/v1/teacher",       tags=["Teacher"])
 app.include_router(student_router.router,       prefix="/api/v1/student",       tags=["Student"])
 app.include_router(quiz_router.router,          prefix="/api/v1/quiz",          tags=["Quiz"])

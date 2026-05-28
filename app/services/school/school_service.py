@@ -13,6 +13,7 @@ from app.schemas.institution import (
     InstitutionCreate,
     InstitutionStats,
     InstitutionUpdate,
+    SubscriptionUpdate,
 )
 
 # ── Helpers ──────────────────────────────────────────────────────────────────
@@ -25,6 +26,17 @@ def _generate_code(name: str, db: Session) -> str:
         if not db.query(Institution).filter(Institution.code == code).first():
             return code
     raise RuntimeError("Could not generate a unique institution code — please try again.")
+
+
+def _generate_slug(name: str, db: Session) -> str:
+    """Generate a URL-safe unique slug from the institution name."""
+    base = re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")
+    slug = base
+    counter = 1
+    while db.query(Institution).filter(Institution.slug == slug).first():
+        slug = f"{base}-{counter}"
+        counter += 1
+    return slug
 
 
 _VALID_TYPES        = {"school", "coaching", "college", "academy"}
@@ -197,7 +209,7 @@ class SchoolService:
 
     # ── Single create ────────────────────────────────────────────────────────
     @staticmethod
-    def create(db: Session, payload: InstitutionCreate) -> Institution:
+    def create(db: Session, payload: InstitutionCreate, logo_s3_key: Optional[str] = None) -> Institution:
         if db.query(Institution).filter(
             Institution.official_email == payload.official_email
         ).first():
@@ -214,7 +226,8 @@ class SchoolService:
             )
 
         code = _generate_code(payload.name, db)
-        inst = Institution(**payload.model_dump(), code=code)
+        slug = _generate_slug(payload.name, db)
+        inst = Institution(**payload.model_dump(), code=code, slug=slug, logo_s3_key=logo_s3_key)
         db.add(inst)
         db.commit()
         db.refresh(inst)
@@ -296,6 +309,24 @@ class SchoolService:
         inst = SchoolService.get(db, inst_id)
         inst.status    = InstitutionStatus.SUSPENDED
         inst.is_active = False
+        db.commit()
+        db.refresh(inst)
+        return inst
+
+    @staticmethod
+    def verify(db: Session, inst_id: int) -> Institution:
+        inst = SchoolService.get(db, inst_id)
+        inst.status    = InstitutionStatus.ACTIVE
+        inst.is_active = True
+        db.commit()
+        db.refresh(inst)
+        return inst
+
+    @staticmethod
+    def update_subscription(db: Session, inst_id: int, payload: SubscriptionUpdate) -> Institution:
+        inst = SchoolService.get(db, inst_id)
+        inst.subscription_plan   = payload.plan
+        inst.subscription_expiry = payload.expiry_date
         db.commit()
         db.refresh(inst)
         return inst

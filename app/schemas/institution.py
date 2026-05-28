@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import List, Optional
+from typing import Any, Dict, List, Optional
 
 from pydantic import BaseModel, EmailStr, computed_field
 
@@ -89,7 +89,9 @@ class StatusUpdate(BaseModel):
 class InstitutionResponse(BaseModel):
     id:                     int
     name:                   str
+    slug:                   Optional[str]           = None
     code:                   str
+    logo_s3_key:            Optional[str]           = None
     institution_type:       InstitutionType
     board_affiliation:      BoardAffiliation
     affiliation_number:     Optional[str]           = None
@@ -151,6 +153,20 @@ class InstitutionResponse(BaseModel):
     def address(self) -> str:
         parts = [p for p in [self.city, self.state] if p]
         return ", ".join(parts) if parts else ""
+
+    model_config = {"from_attributes": True}
+
+
+# ── Subscription update ───────────────────────────────────────────────────────
+class SubscriptionUpdate(BaseModel):
+    plan: str
+    expiry_date: Optional[datetime] = None
+
+
+# ── Feature flags response ────────────────────────────────────────────────────
+class FeatureFlagsResponse(BaseModel):
+    institution_id: int
+    feature_flags: Dict[str, Any]
 
     model_config = {"from_attributes": True}
 

@@ -1,6 +1,6 @@
 import enum
 
-from sqlalchemy import Boolean, Column, Enum as SQLEnum, Integer, String, Text
+from sqlalchemy import Boolean, Column, DateTime, Enum as SQLEnum, Integer, JSON, String, Text
 
 from app.database.base import Base, TimestampMixin
 
@@ -45,7 +45,9 @@ class Institution(Base, TimestampMixin):
 
     # ── Identity ────────────────────────────────────────────────────────────
     name                    = Column(String(255), nullable=False, index=True)
+    slug                    = Column(String(300),  unique=True, nullable=True, index=True)
     code                    = Column(String(30),  unique=True, nullable=False, index=True)
+    logo_s3_key             = Column(String(500), nullable=True)
     institution_type        = Column(SQLEnum(InstitutionType,    name="institutiontype"),    nullable=False)
     board_affiliation       = Column(SQLEnum(BoardAffiliation,   name="boardaffiliation"),   nullable=False)
     affiliation_number      = Column(String(100))
@@ -111,5 +113,12 @@ class Institution(Base, TimestampMixin):
         nullable=False,
         index=True,
     )
-    is_active    = Column(Boolean, default=False, nullable=False)
-    admin_notes  = Column(Text)
+    is_active       = Column(Boolean, default=False, nullable=False)
+    admin_notes     = Column(Text)
+
+    # ── Subscription ─────────────────────────────────────────────────────────
+    subscription_plan   = Column(String(50), nullable=True)
+    subscription_expiry = Column(DateTime, nullable=True)
+
+    # ── Feature flags (JSON: {flag_name: bool}) ───────────────────────────────
+    feature_flags = Column(JSON, nullable=True, default=dict)
