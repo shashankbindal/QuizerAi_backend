@@ -18,7 +18,12 @@ import app.models.classroom      # noqa: F401
 import app.models.quiz           # noqa: F401
 import app.models.assignment     # noqa: F401
 import app.models.ai_session     # noqa: F401
-import app.models.notification   # noqa: F401
+import app.models.notification           # noqa: F401
+import app.models.ai_question_bank      # noqa: F401
+import app.models.ai_quiz               # noqa: F401
+import app.models.ai_student_response   # noqa: F401
+import app.models.ai_tutor_interaction  # noqa: F401
+import app.models.ai_learning_profile   # noqa: F401
 
 from app.models.users import GlobalAdmin
 
@@ -35,6 +40,17 @@ from app.api.routes import notifications as notifications_router
 from app.api.routes import health as health_router
 
 configure_logging(debug=settings.DEBUG)
+
+# ── Enable pgvector extension before creating tables ─────────────────────────
+# This must run before Base.metadata.create_all() because the ai_questions
+# and ai_tutor_interactions tables use Vector(1536) columns that require
+# the 'vector' extension to exist in PostgreSQL.
+from sqlalchemy import text as _sa_text
+
+with engine.connect() as _conn:
+    _conn.execute(_sa_text("CREATE EXTENSION IF NOT EXISTS vector"))
+    _conn.commit()
+
 Base.metadata.create_all(bind=engine)
 
 

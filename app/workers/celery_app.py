@@ -44,10 +44,18 @@ celery_app.conf.update(
 
     # ── Explicit task → queue routing ─────────────────────────────────────────
     task_routes={
+        # Notifications
         "app.workers.tasks.notification_tasks.task_send_email":           {"queue": "standard"},
         "app.workers.tasks.notification_tasks.task_send_push":            {"queue": "standard"},
         "app.workers.tasks.notification_tasks.task_process_broadcast":    {"queue": "standard"},
         "app.workers.tasks.notification_tasks.task_cleanup_notifications": {"queue": "standard"},
+        # AI — quiz generation on critical (student-facing), rest on standard
+        "app.workers.tasks.ai_tasks.task_generate_quiz_async":            {"queue": "critical"},
+        "app.workers.tasks.ai_tasks.task_run_analytics":                  {"queue": "standard"},
+        # RAG pipeline — always standard (admin-only, not latency-sensitive)
+        "app.workers.tasks.rag_tasks.task_extract_questions":             {"queue": "standard"},
+        "app.workers.tasks.rag_tasks.task_load_vectors":                  {"queue": "standard"},
+        "app.workers.tasks.rag_tasks.task_full_pipeline":                 {"queue": "standard"},
     },
 
     # ── Celery Beat schedule ───────────────────────────────────────────────────

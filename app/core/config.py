@@ -60,6 +60,37 @@ class Settings(BaseSettings):
     # either of the above two settings is present.
     FCM_SERVER_KEY: str = ""
 
+    # ── AI Services — AWS Bedrock ─────────────────────────────────────────────
+    # All AI inference runs through AWS Bedrock.
+    # Uses the same AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY as S3/SES above.
+    # Bedrock may be in a different region than your S3 bucket — set separately.
+    #
+    # Bedrock model availability by region: https://docs.aws.amazon.com/bedrock/latest/userguide/models-regions.html
+    # Cross-region inference profiles ("us." prefix) automatically route to an
+    # available region within the US partition — recommended for new models.
+    AWS_BEDROCK_REGION: str = "us-east-1"
+
+    # Claude models on Bedrock — cross-region inference profile IDs
+    AI_QUIZ_MODEL: str = "us.anthropic.claude-sonnet-4-20250514-v1:0"        # quality-critical
+    AI_TUTOR_MODEL: str = "us.anthropic.claude-haiku-4-5-20251001-v1:0"      # latency-critical
+    AI_ANALYTICS_MODEL: str = "us.anthropic.claude-sonnet-4-20250514-v1:0"   # reasoning-heavy
+    AI_QUALITY_CHECK_MODEL: str = "us.anthropic.claude-haiku-4-5-20251001-v1:0"  # cheap judge
+
+    # Amazon Titan Text Embeddings V1 — 1536 dims, matches pgvector Vector(1536) schema
+    AI_EMBEDDING_MODEL: str = "amazon.titan-embed-text-v1"
+    AI_EMBEDDING_DIMENSIONS: int = 1536
+
+    # Rate limits for AI features (per user per minute)
+    AI_MAX_QUIZ_REQUESTS_PER_MINUTE: int = 10
+    AI_MAX_TUTOR_SESSIONS_PER_STUDENT: int = 5
+
+    # Quiz generator quality gate
+    AI_QUIZ_QUALITY_THRESHOLD: float = 0.75
+    AI_QUIZ_MAX_RETRIES: int = 3
+
+    # Embedding cache TTL in Redis (seconds); 0 = no caching
+    AI_EMBEDDING_CACHE_TTL: int = 86400  # 24 hours
+
     # ── App URLs ──────────────────────────────────────────────────────────────
     FRONTEND_URL: str = "http://localhost:3000"
 
