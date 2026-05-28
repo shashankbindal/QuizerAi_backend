@@ -10,3 +10,19 @@ pydantic-settings==2.5.2
 pydantic[email]==2.9.2
 python-multipart==0.0.12
 alembic==1.13.3
+celery[redis]==5.3.6
+redis==5.0.1
+openpyxl==3.1.2
+
+# ── AI Features ───────────────────────────────────────────────────────────────
+# anthropic SDK supports AWS Bedrock via AnthropicBedrock client (no separate key)
+# boto3 (already listed below) handles Amazon Titan embeddings via bedrock-runtime
+anthropic>=0.49.0
+langgraph>=0.4.0
+pgvector>=0.3.6
+pdfplumber>=0.11.0
+
+# ── Monitoring ────────────────────────────────────────────────────────────────
+prometheus-fastapi-instrumentator==7.1.0
+boto3>=1.43
+firebase-admin>=7.4
